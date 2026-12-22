@@ -37,9 +37,13 @@ jobs:
         run: flutter pub get
 
       - name: Build Windows
+        shell: pwsh
         env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MATRIX_USER: ${{ secrets.MATRIX_USER }}
+          MATRIX_PASSWORD: ${{ secrets.MATRIX_PASSWORD }}
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
-        run: flutter build windows --release --dart-define=NVIDIA_API_KEY=${{ secrets.NVIDIA_API_KEY }} --dart-define=MATRIX_HOMESERVER=https://matrix.org '--dart-define=MATRIX_USER=${{ secrets.MATRIX_USER }}' '--dart-define=MATRIX_PASSWORD=${{ secrets.MATRIX_PASSWORD }}'
+        run: flutter build windows --release "--dart-define=NVIDIA_API_KEY=$env:NVIDIA_API_KEY" --dart-define=MATRIX_HOMESERVER=https://matrix.org "--dart-define=MATRIX_USER=$env:MATRIX_USER" "--dart-define=MATRIX_PASSWORD=$env:MATRIX_PASSWORD"
 
       - name: Zip
         shell: pwsh
