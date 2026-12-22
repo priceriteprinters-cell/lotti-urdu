@@ -264,8 +264,9 @@ class CloudInferenceGenerateMore {
       speechDictionaryTerms,
     );
 
-    return client.chat.completions
-        .createStream(
+    return _helpers
+        .createChatStream(
+          client,
           _helpers.createBaseRequest(
             streamingBaseUrl: baseUrl,
             messages: [
@@ -289,6 +290,7 @@ class CloudInferenceGenerateMore {
             tools: tools,
             reasoningEffort: reasoningEffort,
           ),
+          baseUrl: baseUrl,
         )
         .asBroadcastStream();
   }
@@ -528,7 +530,8 @@ class CloudInferenceGenerateMore {
       );
     }
 
-    final res = client.chat.completions.createStream(
+    final res = _helpers.createChatStream(
+      client,
       _helpers.createBaseRequest(
         streamingBaseUrl: provider.baseUrl,
         messages: messages,
@@ -539,6 +542,7 @@ class CloudInferenceGenerateMore {
         toolChoice: toolChoice,
         reasoningEffort: reasoningEffort,
       ),
+      baseUrl: provider.baseUrl,
     );
 
     return _helpers.filterAnthropicPings(res).asBroadcastStream();

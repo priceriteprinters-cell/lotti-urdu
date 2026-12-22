@@ -49,7 +49,12 @@ jobs:
           MATRIX_USER: ${{ secrets.MATRIX_USER }}
           MATRIX_PASSWORD: ${{ secrets.MATRIX_PASSWORD }}
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+        # GitHub runs `shell: bash` as `bash -eo pipefail`: with -e a failing
+        # `flutter test | tee` pipeline ended the step at the first file, so
+        # the second never ran. `set +e` lets both run; the exit codes are
+        # captured and the step fails at the end if either failed.
         run: |
+          set +e
           set -uo pipefail
           mkdir -p e2e-results
           status=0

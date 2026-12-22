@@ -51,6 +51,13 @@ class CloudInferenceRequestHelpers {
       effectiveToolChoice = null;
     }
 
+    // NVIDIA's hosted Nemotron runs with thinking switched off (see
+    // [nvidiaChatExtraBody]); a graded `reasoning_effort` would then be
+    // meaningless, and values like `minimal` are not ones it documents.
+    final effectiveReasoningEffort = isNvidiaHostedBaseUrl(streamingBaseUrl)
+        ? null
+        : reasoningEffort;
+
     final openAi =
         ProviderConfig.defaultBaseUrls[InferenceProviderType.openAi]!;
     final requestUsage =
@@ -64,10 +71,53 @@ class CloudInferenceRequestHelpers {
       temperature: temperature,
       maxCompletionTokens: maxCompletionTokens,
       maxTokens: maxTokens,
-      reasoningEffort: reasoningEffort,
+      reasoningEffort: effectiveReasoningEffort,
       tools: tools,
       toolChoice: effectiveToolChoice,
     );
+  }
+
+  /// Host of NVIDIA's hosted API, the built-in provider's endpoint
+  /// (`nvidiaBuiltInBaseUrl`).
+  static const nvidiaHostedApiHost = 'integrate.api.nvidia.com';
+
+  /// Whether [baseUrl] is NVIDIA's hosted OpenAI-compatible API
+  /// (`integrate.api.nvidia.com`), the endpoint of the built-in provider.
+  static bool isNvidiaHostedBaseUrl(String? baseUrl) {
+    if (baseUrl == null || baseUrl.trim().isEmpty) return false;
+    final host = Uri.tryParse(baseUrl.trim())?.host.toLowerCase() ?? '';
+    return host == nvidiaHostedApiHost || host.endsWith('.api.nvidia.com');
+  }
+
+  /// Extra top-level JSON for a chat completion sent to [baseUrl], or null
+  /// when the request needs nothing beyond the typed fields.
+  ///
+  /// NVIDIA's hosted Nemotron models think by default and spend the whole
+  /// token budget on reasoning for some prompts (an Urdu-script prompt used
+  /// all 4096 tokens and returned an empty, cut-off answer). With
+  /// `chat_template_kwargs.enable_thinking: false` the same prompt answers in
+  /// about a second with clean Urdu, and tool calling still works, so every
+  /// chat completion to that host carries it.
+  Map<String, Object?>? chatExtraBody({required String? baseUrl}) =>
+      isNvidiaHostedBaseUrl(baseUrl) ? nvidiaChatExtraBody : null;
+
+  /// See [chatExtraBody].
+  static const Map<String, Object?> nvidiaChatExtraBody = {
+    'chat_template_kwargs': {'enable_thinking': false},
+  };
+
+  /// Streams a chat completion, adding [chatExtraBody] for [baseUrl] when it
+  /// has any. Without extras the call is exactly
+  /// `client.chat.completions.createStream(request)`.
+  Stream<ChatStreamEvent> createChatStream(
+    OpenAIClient client,
+    ChatCompletionCreateRequest request, {
+    required String? baseUrl,
+  }) {
+    final extraBody = chatExtraBody(baseUrl: baseUrl);
+    return extraBody == null
+        ? client.chat.completions.createStream(request)
+        : client.chat.completions.createStream(request, extraBody: extraBody);
   }
 
   /// Filters out Anthropic ping messages from the stream, silently: a ping is

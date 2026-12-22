@@ -4,7 +4,20 @@
 # reactivecircus/android-emulator-runner. Secrets arrive as env vars
 # (NVIDIA_API_KEY, MATRIX_USER, MATRIX_PASSWORD) and are only ever passed as
 # --dart-define values; nothing here echoes them (no `set -x`).
+# No `set -e`: both test files must run even when the first fails; each exit
+# code is captured and the script exits non-zero at the end if either failed.
+set +e
 set -uo pipefail
+
+# Belt and braces for the debug keystore (see the workflow step "Make the
+# Android user home writable"): fail loudly here rather than deep in Gradle.
+for d in "$HOME/.android" "$HOME/.config/.android"; do
+  mkdir -p "$d/cache" 2>/dev/null
+  if [ ! -w "$d" ] || [ ! -w "$d/cache" ]; then
+    echo "::warning::$d is not writable; trying sudo chown"
+    sudo chown -R "$(id -u):$(id -g)" "$d" || true
+  fi
+done
 
 PKG=com.designere.lottiurdu
 DEVICE=emulator-5554

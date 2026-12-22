@@ -22,6 +22,34 @@ const nvidiaBuiltInProviderModelId = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 
 const _logSubDomain = 'NvidiaBuiltInSeeding';
 
+const _nvidiaModelDescription =
+    'NVIDIA Nemotron with tool calling (thinking off for fast answers)';
+
+/// The description the first seeding wrote, when the model was marked as
+/// reasoning. A row still carrying it was never edited by the user.
+const _legacyNvidiaModelDescription =
+    'NVIDIA Nemotron reasoning model with tool calling';
+
+/// Brings a model row seeded by an earlier build in line with the current
+/// one (thinking off, so not a reasoning model), but only while the row is
+/// exactly as that build wrote it, so a user's own edits are never undone.
+Future<void> _upgradeSeededModel(AiConfigRepository repository) async {
+  final existing = await repository.getConfigById(nvidiaBuiltInModelId);
+  if (existing is! AiConfigModel) return;
+  if (!existing.isReasoningModel ||
+      existing.description != _legacyNvidiaModelDescription ||
+      existing.providerModelId != nvidiaBuiltInProviderModelId) {
+    return;
+  }
+  await repository.saveConfig(
+    existing.copyWith(
+      isReasoningModel: false,
+      description: _nvidiaModelDescription,
+      updatedAt: DateTime.now(),
+    ),
+  );
+}
+
 Future<void>? _nvidiaSeedingInFlight;
 
 /// Seeds the built-in NVIDIA provider, its Nemotron model and an inference
@@ -82,12 +110,18 @@ Future<void> _seed({
           createdAt: now,
           inputModalities: const [Modality.text],
           outputModalities: const [Modality.text],
-          isReasoningModel: true,
+          // Requests to NVIDIA's hosted API switch thinking off
+          // (`chat_template_kwargs.enable_thinking: false`, see
+          // CloudInferenceRequestHelpers.chatExtraBody), so the model answers
+          // directly: no reasoning-only sampling temperature of 1.0.
+          isReasoningModel: false,
           supportsFunctionCalling: true,
           publisher: 'NVIDIA',
-          description: 'NVIDIA Nemotron reasoning model with tool calling',
+          description: _nvidiaModelDescription,
         ),
       );
+    } else {
+      await _upgradeSeededModel(repository);
     }
 
     var profileCreated = false;

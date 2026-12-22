@@ -35,6 +35,7 @@ import 'package:lotti/app_bootstrap.dart';
 import 'package:lotti/app_root.dart';
 import 'package:lotti/beamer/beamer_app.dart';
 import 'package:lotti/classes/agents/agent_domain_entity.dart';
+import 'package:lotti/classes/agents/agent_enums.dart';
 import 'package:lotti/classes/ai/ai_config.dart';
 import 'package:lotti/classes/ai_attribution.dart';
 import 'package:lotti/classes/entry_text.dart';
@@ -48,6 +49,7 @@ import 'package:lotti/database/outbox_status.dart';
 import 'package:lotti/database/sync_db.dart';
 import 'package:lotti/features/agents/state/agent_providers.dart';
 import 'package:lotti/features/agents/state/task_agent_providers.dart';
+import 'package:lotti/features/agents/wake/wake_orchestrator.dart';
 import 'package:lotti/features/ai/repository/ai_config_repository.dart';
 import 'package:lotti/features/ai/repository/cloud_inference_repository.dart';
 import 'package:lotti/features/ai/repository/one_shot_text_generation.dart';
@@ -55,6 +57,7 @@ import 'package:lotti/features/ai/state/ai_config_initialization.dart';
 import 'package:lotti/features/ai/ui/settings/ai_settings_page.dart';
 import 'package:lotti/features/ai/util/nvidia_builtin_seeding.dart';
 import 'package:lotti/features/backup_restore/service/profile_root_swap.dart';
+import 'package:lotti/features/design_system/components/navigation/desktop_navigation_sidebar.dart';
 import 'package:lotti/features/journal/ui/pages/journal_root_page.dart';
 import 'package:lotti/features/notifications/model/notification_episode_id.dart';
 import 'package:lotti/features/notifications/producer/task_due_reminder_service.dart';
@@ -371,6 +374,27 @@ Future<bool> _tapIfVisible(
   return true;
 }
 
+/// Finders for a navigation target labelled [label], most specific first:
+/// the desktop sidebar row (its expanded label, or the tooltip of the
+/// collapsed icon-only rail), then a Semantics node with that label (the
+/// sidebar rows carry one), then any text with that label.
+List<(String, Finder)> _labelFinders(String label) {
+  final sidebar = find.byType(DesktopNavigationSidebar);
+  return [
+    (
+      'sidebar text',
+      find.descendant(of: sidebar, matching: find.text(label)),
+    ),
+    (
+      'sidebar tooltip',
+      find.descendant(of: sidebar, matching: find.byTooltip(label)),
+    ),
+    ('semantics label', find.bySemanticsLabel(label)),
+    ('text', find.text(label)),
+    ('tooltip', find.byTooltip(label)),
+  ];
+}
+
 /// Reaches [route] by tapping the widget labelled [label]; falls back to the
 /// app's own NavService when the label is not on screen (logged, so a missing
 /// tap target is visible in the log rather than silently papered over).
@@ -381,28 +405,52 @@ Future<void> _navigate(
   required String route,
   bool openDrawer = false,
 }) async {
-  final tapped = await _tapIfVisible(
-    tester,
-    container,
-    find.text(label),
-    openDrawer: openDrawer,
-  );
   final nav = getIt<NavService>();
-  if (!tapped || !nav.currentPath.startsWith(route)) {
+  // Desktop settings open sub-pages in a side pane tracked by
+  // desktopSelectedSettingsRoute rather than in currentPath.
+  bool reached() =>
+      nav.currentPath.startsWith(route) ||
+      (nav.desktopSelectedSettingsRoute.value?.path.startsWith(route) ??
+          false);
+  // Semantics finders need the semantics tree built.
+  final semantics = tester.ensureSemantics();
+  String? tappedBy;
+  String? landedOn;
+  try {
+    for (final (kind, finder) in _labelFinders(label)) {
+      final tapped = await _tapIfVisible(
+        tester,
+        container,
+        finder,
+        openDrawer: openDrawer,
+      );
+      if (!tapped) continue;
+      if (reached()) {
+        tappedBy = kind;
+        break;
+      }
+      landedOn = nav.currentPath;
+    }
+  } finally {
+    semantics.dispose();
+  }
+  if (tappedBy == null) {
     _note(
-      'UI: "$label" ${tapped ? 'tapped but landed on ${nav.currentPath}' : 'not on screen'}; '
+      'UI-FALLBACK: "$label" '
+      '${landedOn != null ? 'tapped but landed on $landedOn' : 'not tappable on screen'}; '
       'navigating to $route through NavService.',
     );
     nav.beamToNamed(route);
     await _settleFor(tester, const Duration(seconds: 2));
   } else {
-    _note('UI: tapped "$label" -> ${nav.currentPath}');
+    _note('UI: tapped "$label" ($tappedBy) -> ${nav.currentPath}');
   }
   expect(tester.takeException(), isNull, reason: 'Exception opening $route');
   expect(
-    nav.currentPath,
-    startsWith(route),
-    reason: 'Did not reach $route (at ${nav.currentPath})',
+    reached(),
+    isTrue,
+    reason: 'Did not reach $route (at ${nav.currentPath}, settings pane '
+        '${nav.desktopSelectedSettingsRoute.value?.path})',
   );
 }
 
@@ -1143,6 +1191,15 @@ void main() {
       );
 
       final service = container.read(taskAgentServiceProvider);
+      final orchestrator = container.read(wakeOrchestratorProvider);
+      // Subscribe BEFORE the agent exists so the creation wake's outcome
+      // (enqueued inside createTaskAgent) cannot be missed.
+      final completions = <WakeRunCompletion>[];
+      final completionSub = orchestrator.runCompletions.listen(
+        completions.add,
+      );
+      addTearDown(completionSub.cancel);
+
       final AgentIdentityEntity agent;
       try {
         agent = await service
@@ -1159,29 +1216,83 @@ void main() {
         }
         rethrow;
       }
-      _note('Task agent created; waiting for its first wake.');
+      _note(
+        'Task agent created (lifecycle=${agent.lifecycle.name}, '
+        'setup=${agent.config.inferenceSetup?.mode.name}); '
+        'pending wake=${orchestrator.hasPendingOrActiveWake(agent.agentId)}.',
+      );
 
       final repo = container.read(agentRepositoryProvider);
-      AgentStateEntity? state;
+      List<WakeRunCompletion> mine() =>
+          completions.where((c) => c.agentId == agent.agentId).toList();
+      Future<void> describeRuns(String label) async {
+        for (final c in mine()) {
+          final row = await repo.getWakeRunByRunKey(c.runKey);
+          _note(
+            '$label: wake reason=${c.reason} status=${c.status.name} '
+            'error=${c.error} row=${row?.status} '
+            'rowError=${row?.errorMessage}',
+          );
+        }
+        _note(
+          '$label: pending/active wake for agent = '
+          '${orchestrator.hasPendingOrActiveWake(agent.agentId)}',
+        );
+      }
+
+      // 1) The creation wake createTaskAgent enqueues (as the UI's "assign
+      //    agent" button does). Give it a while to reach a terminal status.
+      var finished = await _pumpUntil(
+        tester,
+        () => mine().any((c) => c.status != WakeRunStatus.aborted),
+        timeout: const Duration(seconds: 120),
+      );
+      await describeRuns('after creation');
+
+      // 2) No decisive outcome yet: press the same "refresh" action the
+      //    agent card offers (TaskAgentService.triggerReanalysis), which
+      //    enqueues a user-initiated wake that bypasses throttling.
+      if (!finished) {
+        _note('u11 creation wake did not finish within 120 s; triggering a '
+            'manual re-analysis wake (the card\'s refresh action).');
+        completions.removeWhere((c) => c.agentId == agent.agentId);
+        service.triggerReanalysis(agent.agentId);
+        finished = await _pumpUntil(
+          tester,
+          () => mine().any((c) => c.status != WakeRunStatus.aborted),
+          timeout: const Duration(seconds: 300),
+        );
+        await describeRuns('after manual wake');
+      }
+
+      final decisive = mine()
+          .where((c) => c.status != WakeRunStatus.aborted)
+          .toList();
+      expect(
+        decisive,
+        isNotEmpty,
+        reason: 'No task-agent wake reached completed/failed (see the '
+            '"pending/active wake" note above: true = stuck in the queue or '
+            'held by the drain/coordinator, false = refused or never queued)',
+      );
+      final outcome = decisive.last;
+      expect(
+        outcome.status,
+        WakeRunStatus.completed,
+        reason: 'Task agent wake failed: ${outcome.error}',
+      );
+
+      // A completed wake publishes its report; give the write a moment.
       final report = await _pollFor(
         tester,
-        () async {
-          state = await repo.getAgentState(agent.agentId);
-          final failures = state?.consecutiveFailureCount ?? 0;
-          if (failures > 0) {
-            fail('Task agent wake failed ($failures consecutive failures)');
-          }
-          return repo.getLatestTaskReportForTaskId(task.meta.id);
-        },
-        timeout: const Duration(seconds: 240),
+        () => repo.getLatestTaskReportForTaskId(task.meta.id),
+        timeout: const Duration(seconds: 30),
       );
-      final ranCleanly =
-          state?.lastWakeAt != null &&
-          state?.lastWakeFailedAt == null &&
-          (state?.consecutiveFailureCount ?? 0) == 0;
-      _note('Agent state: lastWakeAt=${state?.lastWakeAt}, '
-          'failures=${state?.consecutiveFailureCount}; '
-          'report=${report != null}');
+      final state = await repo.getAgentState(agent.agentId);
+      _note('Agent state: failures=${state?.consecutiveFailureCount}, '
+          'lastWakeFailedAt=${state?.lastWakeFailedAt}; '
+          'report=${report != null}, reportUpdated=${outcome.reportUpdated}');
+      expect(state?.consecutiveFailureCount ?? 0, 0);
       if (report != null) {
         final body = [report.tldr, report.oneLiner, report.content]
             .whereType<String>()
@@ -1189,12 +1300,8 @@ void main() {
         _note('Agent report: "${_preview(body, 240)}"');
         expect(body.trim(), isNotEmpty, reason: 'Agent report is empty');
       } else {
-        expect(
-          ranCleanly,
-          isTrue,
-          reason: 'Task agent produced no report and no completed wake '
-              'within 240 s',
-        );
+        _note('u11 wake completed but published no report '
+            '(reportUpdated=${outcome.reportUpdated}).');
       }
 
       await container

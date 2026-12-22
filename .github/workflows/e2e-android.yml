@@ -57,6 +57,23 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
+      # The Android Gradle plugin writes its debug keystore and analytics
+      # cache under the Android user home. On the runner that tree can be
+      # root-owned (created by an earlier `sudo` step such as the NDK install
+      # above, which keeps HOME), and the build then fails with "Unable to
+      # create debug keystore in /home/runner/.config/.android because it is
+      # not writable". Hand both candidate homes back to the runner user,
+      # after every sudo step and before the emulator action (which creates
+      # its AVD under ~/.android/avd, so ANDROID_USER_HOME is left alone).
+      - name: Make the Android user home writable
+        run: |
+          for d in "$HOME/.android" "$HOME/.config/.android"; do
+            sudo mkdir -p "$d/cache"
+            sudo chown -R "$(id -u):$(id -g)" "$d"
+            chmod -R u+rwX "$d"
+          done
+          ls -ld "$HOME/.android" "$HOME/.config/.android" "$HOME/.config/.android/cache"
+
       # Debug build for the emulator's x86_64 ABI (flutter test builds for
       # the connected device's ABI). Secrets only via env vars, never echoed;
       # the script passes them as --dart-define values.

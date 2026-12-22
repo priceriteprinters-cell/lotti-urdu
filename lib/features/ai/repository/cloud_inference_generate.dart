@@ -159,7 +159,8 @@ class CloudInferenceGenerate {
       );
     }
 
-    final res = client.chat.completions.createStream(
+    final res = _helpers.createChatStream(
+      client,
       _helpers.createBaseRequest(
         streamingBaseUrl: baseUrl,
         messages: [
@@ -175,6 +176,7 @@ class CloudInferenceGenerate {
         toolChoice: toolChoice,
         reasoningEffort: reasoningEffort,
       ),
+      baseUrl: baseUrl,
     );
 
     return _helpers
@@ -293,7 +295,8 @@ class CloudInferenceGenerate {
     final client =
         overrideClient ??
         _helpers.createClient(baseUrl: baseUrl, apiKey: apiKey);
-    final res = client.chat.completions.createStream(
+    final res = _helpers.createChatStream(
+      client,
       _helpers.createBaseRequest(
         streamingBaseUrl: baseUrl,
         messages: [
@@ -318,6 +321,7 @@ class CloudInferenceGenerate {
         toolChoice: toolChoice,
         reasoningEffort: reasoningEffort,
       ),
+      baseUrl: baseUrl,
     );
 
     return res.asBroadcastStream();

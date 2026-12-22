@@ -223,4 +223,72 @@ void main() {
       );
     });
   });
+
+  group('NVIDIA hosted API extras', () {
+    test('recognises the built-in NVIDIA endpoint only', () {
+      expect(
+        CloudInferenceRequestHelpers.isNvidiaHostedBaseUrl(
+          'https://integrate.api.nvidia.com/v1',
+        ),
+        isTrue,
+      );
+      expect(
+        CloudInferenceRequestHelpers.isNvidiaHostedBaseUrl(
+          'https://INTEGRATE.api.nvidia.com/v1/',
+        ),
+        isTrue,
+      );
+      for (final url in [
+        null,
+        '',
+        'https://api.openai.com/v1',
+        'https://nvidia.example.com/v1',
+        'http://localhost:11434/v1',
+      ]) {
+        expect(
+          CloudInferenceRequestHelpers.isNvidiaHostedBaseUrl(url),
+          isFalse,
+          reason: '$url',
+        );
+      }
+    });
+
+    test('NVIDIA requests switch thinking off; others carry no extras', () {
+      expect(
+        helpers.chatExtraBody(baseUrl: 'https://integrate.api.nvidia.com/v1'),
+        {
+          'chat_template_kwargs': {'enable_thinking': false},
+        },
+      );
+      expect(helpers.chatExtraBody(baseUrl: 'https://api.openai.com/v1'), isNull);
+      expect(helpers.chatExtraBody(baseUrl: null), isNull);
+    });
+
+    test('NVIDIA requests drop reasoning_effort but keep tools', () {
+      final request = helpers.createBaseRequest(
+        streamingBaseUrl: 'https://integrate.api.nvidia.com/v1',
+        messages: [ChatMessage.user('سلام')],
+        model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+        reasoningEffort: ReasoningEffort.minimal,
+        tools: [
+          Tool.function(
+            name: 'noop',
+            description: 'does nothing',
+            parameters: const {'type': 'object', 'properties': {}},
+          ),
+        ],
+      );
+      expect(request.reasoningEffort, isNull);
+      expect(request.tools, hasLength(1));
+      expect(request.toolChoice, isNotNull);
+
+      final other = helpers.createBaseRequest(
+        streamingBaseUrl: 'https://api.openai.com/v1',
+        messages: [ChatMessage.user('hi')],
+        model: 'o4-mini',
+        reasoningEffort: ReasoningEffort.low,
+      );
+      expect(other.reasoningEffort, ReasoningEffort.low);
+    });
+  });
 }
