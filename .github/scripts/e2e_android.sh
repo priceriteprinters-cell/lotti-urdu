@@ -45,6 +45,15 @@ else
   echo "Google TTS engine not on this image; Urdu TTS test will skip." | tee -a "$OUT/android_device_info.txt"
 fi
 
+# --- Emulator rendering ---------------------------------------------------
+# The CI emulator has no GPU (swiftshader). Impeller/OpenGLES on it took the
+# whole emulator down on the first rendered frame, so for the emulator only
+# switch to the Skia renderer via the manifest flag. Real phones keep Impeller.
+if ! grep -q 'io.flutter.embedding.android.EnableImpeller' android/app/src/main/AndroidManifest.xml; then
+  perl -0pi -e 's/(<application\b[^>]*?>)/$1\n        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" \/>/s unless /EnableImpeller/' android/app/src/main/AndroidManifest.xml
+fi
+grep -n 'EnableImpeller' android/app/src/main/AndroidManifest.xml || echo "WARN: Impeller flag not inserted"
+
 # --- POST_NOTIFICATIONS ---------------------------------------------------
 # `flutter test` installs the app fresh for every test file (and uninstalls
 # it afterwards), so the permission cannot be granted once up front. A small
