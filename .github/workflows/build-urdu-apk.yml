@@ -1,0 +1,87 @@
+name: Build Lotti Urdu APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'android/app/lotti-urdu.jks'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-urdu-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Android NDK 28
+        run: echo "y" | sudo "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: kuhnroyal/flutter-fvm-config-action@v2
+        id: fvm
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.FLUTTER_VERSION }}
+          channel: ${{ steps.fvm.outputs.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Signing key (created once, then reused so updates install over the old app)
+        run: |
+          if [ ! -f android/app/lotti-urdu.jks ]; then
+            keytool -genkeypair -v -keystore android/app/lotti-urdu.jks \
+              -storepass lottiurdu -keypass lottiurdu -alias lottiurdu \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Designere by Sajid Ahmed, O=Designere, C=PK"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add -f android/app/lotti-urdu.jks
+            git commit -m "Add Lotti Urdu signing key"
+            git push
+          fi
+          {
+            echo "storePassword=lottiurdu"
+            echo "keyPassword=lottiurdu"
+            echo "keyAlias=lottiurdu"
+            echo "storeFile=app/lotti-urdu.jks"
+          } > android/key.properties
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Build APK (arm64, for modern phones)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk LottiUrdu-arm64.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LottiUrdu-apk
+          path: LottiUrdu-arm64.apk
+
+      - name: Publish as GitHub Release
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" LottiUrdu-arm64.apk --title "Lotti Urdu $TAG" --notes "Android APK (arm64). Urdu system TTS + NVIDIA via OpenAI-compatible provider."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -71,6 +71,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
   flutter_svg: ^2.5.1
+  flutter_tts: ^4.2.5
   flutter_vodozemac: ^0.10.0
   form_builder_validators: ^11.3.0
   formz: ^0.8.1

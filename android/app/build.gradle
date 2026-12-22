@@ -66,7 +66,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.matthiasn.lotti"
+        applicationId "com.designere.lottiurdu"
         minSdkVersion 29
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode flutterVersionCode.toInteger()

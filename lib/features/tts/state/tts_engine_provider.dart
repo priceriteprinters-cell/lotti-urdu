@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lotti/features/tts/engine/android_system_tts_engine.dart';
 import 'package:lotti/features/tts/engine/supertonic_onnx_engine.dart';
 import 'package:lotti/features/tts/engine/tts_engine.dart';
 
@@ -39,6 +40,12 @@ final ttsEngineProvider = Provider<TtsEngine>(
   name: 'ttsEngineProvider',
 );
 TtsEngine ttsEngine(Ref ref) {
+  // Lotti Urdu: Android uses the free system TTS engine (speaks Urdu).
+  if (AndroidSystemTtsEngine.isPlatformSupported) {
+    final system = AndroidSystemTtsEngine();
+    ref.onDispose(() => unawaited(system.dispose()));
+    return system;
+  }
   if (!SupertonicOnnxEngine.isPlatformSupported) {
     return const UnavailableTtsEngine();
   }

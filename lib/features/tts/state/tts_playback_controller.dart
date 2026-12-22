@@ -6,6 +6,7 @@ import 'package:lotti/features/tts/cloud/cloud_speech_synthesizer.dart';
 import 'package:lotti/features/tts/cloud/cloud_tts_exception.dart';
 import 'package:lotti/features/tts/cloud/growing_speech_clip.dart';
 import 'package:lotti/features/tts/cloud/tts_cloud_route.dart';
+import 'package:lotti/features/tts/engine/android_system_tts_engine.dart';
 import 'package:lotti/features/tts/engine/tts_engine.dart';
 import 'package:lotti/features/tts/model/tts_model_option.dart';
 import 'package:lotti/features/tts/model/tts_playback_state.dart';
@@ -187,8 +188,11 @@ class TtsPlaybackController extends Notifier<TtsPlaybackState> {
     try {
       await previous;
       if (!current() || !await canPrepare() || !current()) return;
-      if (!await repo.isInstalled(settings.modelId)) return;
-      final directory = await repo.modelDirectory(settings.modelId);
+      final systemEngine = engine is AndroidSystemTtsEngine;
+      if (!systemEngine && !await repo.isInstalled(settings.modelId)) return;
+      final directory = systemEngine
+          ? ''
+          : await repo.modelDirectory(settings.modelId);
       if (!current() || !await canPrepare() || !current()) return;
       file = await engine.synthesizeToFile(
         text: text,
@@ -372,7 +376,9 @@ class TtsPlaybackController extends Notifier<TtsPlaybackState> {
         }
       }
       if (file == null) {
-        final modelDir = await _ensureModel(
+        final modelDir = engine is AndroidSystemTtsEngine
+            ? ''
+            : await _ensureModel(
           repo,
           settings.modelId,
           sourceId,

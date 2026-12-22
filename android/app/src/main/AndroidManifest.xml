@@ -42,6 +42,9 @@
          contactChannelUri exactly — a test pins that correspondence. -->
     <queries>
         <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="tel" />
         </intent>
@@ -55,7 +58,7 @@
         </intent>
     </queries>
    <application
-        android:label="Lotti"
+        android:label="Lotti Urdu"
         android:requestLegacyExternalStorage="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

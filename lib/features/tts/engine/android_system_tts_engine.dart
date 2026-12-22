@@ -1,0 +1,90 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:lotti/features/tts/engine/tts_engine.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// On-device TTS through Android's own system speech engine (Google Speech
+/// Services or whichever engine is installed). Free, no model download, and
+/// it speaks Urdu with the system "ur-PK" voice.
+///
+/// Text written in Urdu (Arabic script) is spoken with the Urdu voice; other
+/// text uses the requested language, falling back to Urdu, then English.
+class AndroidSystemTtsEngine implements TtsEngine {
+  AndroidSystemTtsEngine();
+
+  static bool get isPlatformSupported => Platform.isAndroid;
+
+  final FlutterTts _tts = FlutterTts();
+  bool _initialized = false;
+  Future<void> _queue = Future.value();
+
+  static final RegExp _arabicScript = RegExp(r'[\u0600-\u06FF\u0750-\u077F]');
+
+  @override
+  bool get isSupported => true;
+
+  Future<void> _init() async {
+    if (_initialized) return;
+    await _tts.awaitSynthCompletion(true);
+    await _tts.setSpeechRate(0.5);
+    await _tts.setPitch(1);
+    _initialized = true;
+  }
+
+  Future<String> _pickLanguage(String text, String language) async {
+    final candidates = <String>[
+      if (_arabicScript.hasMatch(text)) 'ur-PK',
+      if (language.isNotEmpty && language != 'na') language,
+      'ur-PK',
+      'en-US',
+    ];
+    for (final candidate in candidates) {
+      try {
+        final available = await _tts.isLanguageAvailable(candidate);
+        if (available == true) return candidate;
+      } on Object {
+        // Try the next one.
+      }
+    }
+    return 'en-US';
+  }
+
+  @override
+  Future<File> synthesizeToFile({
+    required String text,
+    required String voiceId,
+    required String modelDirectory,
+    required String language,
+  }) {
+    final completer = Completer<File>();
+    _queue = _queue.then((_) async {
+      try {
+        await _init();
+        await _tts.setLanguage(await _pickLanguage(text, language));
+        final dir = await getTemporaryDirectory();
+        final path =
+            '${dir.path}/system_tts_${DateTime.now().microsecondsSinceEpoch}.wav';
+        final result = await _tts.synthesizeToFile(text, path, true);
+        final file = File(path);
+        if (result != 1 && !file.existsSync()) {
+          throw StateError('Android TTS could not synthesize speech.');
+        }
+        // Synthesis may finish writing slightly after the callback.
+        for (var i = 0; i < 50 && !file.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        completer.complete(file);
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _tts.stop();
+  }
+}
