@@ -1329,6 +1329,7 @@ void main() {
       expect(english, isNot(urdu), reason: 'No translation (kept the input)');
       expect(english.toLowerCase(), contains('video'));
       expect(english, contains('10'));
+      expect(english.toLowerCase(), contains('tomorrow'));
       expect(
         _arabicScript.hasMatch(english),
         isFalse,
@@ -1348,6 +1349,7 @@ void main() {
       final english = await toCleanEnglish(roman);
       _note('u15 ${stopwatch.elapsedMilliseconds} ms: "$english"');
       expect(english, isNot(roman), reason: 'No translation (kept the input)');
+      expect(english.toLowerCase(), contains('tomorrow'));
       expect(english.toLowerCase(), contains('video'));
       expect(english.toLowerCase(), isNot(contains('bhejni')));
       expect(_arabicScript.hasMatch(english), isFalse);

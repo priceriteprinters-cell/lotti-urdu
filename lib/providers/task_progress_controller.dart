@@ -60,6 +60,7 @@ class TaskProgressController extends AsyncNotifier<TaskProgressState?> {
         ) async {
           if (affectedIds.intersection(_subscribedIds).isNotEmpty) {
             final latest = await _fetch();
+            if (!ref.mounted) return;
             if (latest != state.value) {
               state = AsyncData(latest);
             }
