@@ -3,6 +3,7 @@ import 'package:lotti/database/logging_types.dart';
 import 'package:lotti/features/ai/repository/ai_config_repository.dart';
 import 'package:lotti/features/ai/util/audio_summary_automation_migration.dart';
 import 'package:lotti/features/ai/util/model_prepopulation_service.dart';
+import 'package:lotti/features/ai/util/nvidia_builtin_seeding.dart';
 import 'package:lotti/features/ai/util/profile_seeding_service.dart';
 import 'package:lotti/features/ai/util/seed_tombstone_migration.dart';
 import 'package:lotti/providers/service_providers.dart';
@@ -94,6 +95,13 @@ Future<void> aiConfigInitialization(Ref ref) async {
       message: 'Failed to backfill known models',
     );
   }
+
+  // Lotti Urdu: built-in NVIDIA provider + default profile (no-op unless the
+  // build passed --dart-define=NVIDIA_API_KEY). Errors are logged inside.
+  await seedNvidiaBuiltInDefaults(
+    repository: aiConfigRepo,
+    domainLogger: logger,
+  );
 
   // Seeding now reads provider rows for its usable-provider gate, so it gets
   // its own guard: a failed read must not take down the rest of the app's

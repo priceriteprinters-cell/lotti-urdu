@@ -80,6 +80,8 @@ class _MyBeamerAppState extends ConsumerState<MyBeamerApp> {
       // (Phase A) when synced signals arrive — the orchestrator only
       // listens locally (ADR 0054).
       ..listen(goalSignalSyncListenerProvider, (_, _) {})
+      // Lotti Urdu: keeps task due-date reminders armed.
+      ..listen(taskDueReminderWatcherProvider, (_, _) {})
       // historyRecorderProvider: record opened entities from the first
       // route on, not from the first time the history page is opened.
       ..listen(historyRecorderProvider, (_, _) {})

@@ -51,7 +51,9 @@ int countUnseenInboxNotifications(List<NotificationEntity> entries) {
 /// choice rather than inherit one.
 bool showsBeforeScheduledTime(NotificationEntity entity) => switch (entity) {
   TaskSuggestionNotification() => true,
-  TaskOverdueNotification() => true,
+  // Lotti Urdu: armed ahead as a due-date reminder, so it stays out of the
+  // bell until the task is actually due.
+  TaskOverdueNotification() => false,
   RelationshipCheckInNotification() => false,
   // Written at the moment of completion, so like the task rows it is due on
   // arrival and only ever "upcoming" through clock skew between devices.

@@ -7,6 +7,7 @@ import 'package:lotti/classes/onboarding_event.dart';
 import 'package:lotti/features/agents/service/agent_template_service.dart';
 import 'package:lotti/features/ai/repository/ai_config_repository.dart';
 import 'package:lotti/features/ai/state/ai_runtime_settings_controller.dart';
+import 'package:lotti/features/ai/util/nvidia_builtin_seeding.dart';
 import 'package:lotti/features/ai/util/profile_seeding_service.dart';
 import 'package:lotti/features/categories/repository/categories_repository.dart';
 import 'package:lotti/features/demo/state/demo_mode_gateway.dart';
@@ -43,6 +44,9 @@ String? onboardingSeededProfileId(InferenceProviderType type) => switch (type) {
   InferenceProviderType.alibaba => profileAlibabaId,
   InferenceProviderType.openAi => profileOpenAiId,
   InferenceProviderType.ollama => profileLocalId,
+  // Lotti Urdu: the built-in NVIDIA provider seeded at startup.
+  InferenceProviderType.genericOpenAi when hasBuiltInNvidia =>
+    nvidiaBuiltInProfileId,
   _ => null,
 };
 
@@ -455,6 +459,18 @@ class _OnboardingFlowState extends State<_OnboardingFlow> {
           // Straight to the one key: nothing optional stands between the
           // welcome and the step the first task depends on.
           onConnect: () {
+            // Lotti Urdu: this build ships a built-in NVIDIA provider
+            // (seeded at startup), so there is no key to ask for — go
+            // straight to the areas, bound to its profile.
+            if (hasBuiltInNvidia) {
+              setState(() {
+                _greeted = true;
+                _type = InferenceProviderType.genericOpenAi;
+                _go(_FlowStep.category);
+              });
+              widget.onConnected(InferenceProviderType.genericOpenAi);
+              return;
+            }
             setState(() {
               _greeted = true;
               _go(_FlowStep.connect);

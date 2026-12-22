@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lotti/classes/onboarding_event.dart';
 import 'package:lotti/database/settings_db.dart';
+import 'package:lotti/features/ai/util/nvidia_builtin_seeding.dart';
 import 'package:lotti/features/daily_os_next/state/daily_os_planner_readiness.dart';
 import 'package:lotti/features/onboarding/state/onboarding_rollout.dart';
 import 'package:lotti/features/whats_new/state/whats_new_controller.dart';
@@ -84,8 +85,12 @@ final FutureProvider<void> onboardingRolloutBackfillProvider =
       (ref) {
         final settingsDb = ref.read(settingsDbProvider);
         return applyOnboardingRolloutBackfill(
-          readProviderReady: () =>
-              ref.read(dailyOsOnboardingProviderReadyProvider.future),
+          // Lotti Urdu: with the built-in NVIDIA provider every fresh
+          // install is "ready", which would retire the welcome before it is
+          // ever shown. This build has no pre-rollout installs to classify.
+          readProviderReady: () => hasBuiltInNvidia
+              ? Future<bool>.value(false)
+              : ref.read(dailyOsOnboardingProviderReadyProvider.future),
           retireWelcome: () => settingsDb.saveSettingsItem(
             onboardingWelcomeCompletedKey,
             'true',

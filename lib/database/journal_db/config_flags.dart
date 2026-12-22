@@ -89,7 +89,9 @@ Future<void> initConfigFlags(
     const ConfigFlag(
       name: enableNotificationsFlag,
       description: 'Enable notifications?',
-      status: false,
+      // Lotti Urdu: on by default (task reminders); the OS permission is
+      // still asked the first time an alert is scheduled.
+      status: true,
     ),
   );
   // The per-kind notification preferences default to on: they narrow what

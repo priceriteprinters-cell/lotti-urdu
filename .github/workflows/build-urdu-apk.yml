@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-urdu-apk
+  group: build-urdu-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -69,7 +69,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APK (arm64, for modern phones)
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=NVIDIA_API_KEY=${{ secrets.NVIDIA_API_KEY }}
 
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-release.apk LottiUrdu-arm64.apk

@@ -44,6 +44,7 @@ import 'package:lotti/features/agents/workflow/task_wake_inputs.dart';
 import 'package:lotti/features/ai/backfill/inference_backfill_queue.dart';
 import 'package:lotti/features/ai/repository/ai_config_repository.dart';
 import 'package:lotti/features/ai/state/ai_runtime_settings_controller.dart';
+import 'package:lotti/features/ai/util/nvidia_builtin_seeding.dart';
 import 'package:lotti/features/ai/util/profile_seeding_service.dart';
 import 'package:lotti/features/ai/util/seed_tombstone_migration.dart';
 import 'package:lotti/get_it.dart';
@@ -692,6 +693,12 @@ Future<void> agentInitialization(Ref ref) async {
     templateService.seedDefaults(),
     profileSeeder.seedDefaults(),
   ]);
+  // Lotti Urdu: built-in NVIDIA provider + default profile (no-op unless the
+  // build passed --dart-define=NVIDIA_API_KEY). Errors are logged inside.
+  await seedNvidiaBuiltInDefaults(
+    repository: aiConfigRepo,
+    domainLogger: ref.read(domainLoggerProvider),
+  );
   // Seed soul documents and assign to templates (depends on templates above).
   await ref.read(soulDocumentServiceProvider).seedDefaults();
   // Backfill skill assignments on existing default profiles.
