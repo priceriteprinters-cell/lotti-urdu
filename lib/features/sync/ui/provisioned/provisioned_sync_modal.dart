@@ -103,7 +103,7 @@ class _SyncSetupEmptyStateState extends ConsumerState<SyncSetupEmptyState> {
           bundleImportPage(
             context: modalContext,
             pageIndexNotifier: pageIndexNotifier,
-            onSignInWithAccount: isLinux
+            onSignInWithAccount: true // Lotti Urdu: account sign-in on every platform
                 ? () => pageIndexNotifier.value = SyncSetupPage.credentials
                 : null,
           ),
@@ -116,7 +116,7 @@ class _SyncSetupEmptyStateState extends ConsumerState<SyncSetupEmptyState> {
             context: modalContext,
             pageIndexNotifier: pageIndexNotifier,
           ),
-          if (isLinux)
+          if (true)
             manualCredentialsPage(
               context: modalContext,
               pageIndexNotifier: pageIndexNotifier,
@@ -212,7 +212,7 @@ class _SyncSetupEmptyStateState extends ConsumerState<SyncSetupEmptyState> {
                   onPressed: _openSubscribe,
                 ),
               ],
-              if (isLinux) ...[
+              if (true) ...[
                 SizedBox(height: tokens.spacing.step4),
                 // Quiet, under the accent: the code is still the main road,
                 // this is the one for a user with an account and no code.
