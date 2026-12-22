@@ -284,7 +284,7 @@ real data directory, so run it only on CI runners or emulators. CI:
 
 ### Lotti Urdu "ultra" checks (`urdu_ultra_e2e_test.dart`)
 
-Same real-app bootstrap, more surface, one test each (u01–u13): Android
+Same real-app bootstrap, more surface, one test each (u01–u16): Android
 package/label; desktop prebuilt auto sign-in through
 `PrebuiltSync.autoProvisionIfNeeded`, outbox delivery of a new entry, and an
 independent raw Matrix client confirming a new `m.room.encrypted` event in the
@@ -295,6 +295,10 @@ reminder row and "done" retracting it; a journal create/read/delete round
 trip; `enable_notifications` default and `NotificationScheduler.schedule`
 (Android: the alarm is pending in the OS, and cancelled on retract); NVIDIA
 completions for English, Urdu-script and a longer prompt; a Task Agent on the
-NVIDIA profile producing a report; Android TTS to WAV for Urdu (`ur-PK`) and
-English (`en-US`). Both CI workflows run both files and upload console logs
-plus JSON reports.
+NVIDIA profile whose wake (creation, else the card's re-analysis action) must
+complete; Android TTS to WAV for Urdu (`ur-PK`) and English (`en-US`);
+`toCleanEnglish` turning Urdu script and Roman Urdu into English; and a task
+whose Urdu title and Roman Urdu body, saved through `EntryController.save`
+(the UI's submit path), are stored in English. Both CI workflows run both
+files, each to the end, fail the job if either failed, and upload console
+logs plus JSON reports.

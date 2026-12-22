@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/categories/state/categories_list_controller.dart';
 import 'package:lotti/features/front_agent/model/front_conversation.dart';
 import 'package:lotti/features/front_agent/model/front_task_draft.dart';
@@ -311,10 +312,14 @@ class FrontChatController extends Notifier<FrontChatComposerState> {
       // The identity is created on first use, with the narrow default
       // allow-list (decision 4).
       await ref.read(frontAgentServiceProvider).getOrCreate();
+      // Lotti Urdu: Urdu or Roman Urdu goes to the agent — and into the
+      // thread the user sees — as clean English. On failure the original
+      // words are sent.
+      final english = await toCleanEnglish(message);
       await ref
           .read(frontChatServiceProvider)
           .sendMessage(
-            text: message,
+            text: english,
             conversationId: landing,
             categoryIds: categoryIds,
             replaces: replaces,

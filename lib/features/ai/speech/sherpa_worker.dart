@@ -19,6 +19,10 @@ sherpa.OfflineRecognizerConfig sherpaRecognizerConfig(
     for (final entry in model.recognizerFiles.entries)
       entry.key: p.join(directory, entry.value),
     if (architecture == SherpaModelArchitecture.whisper) 'task': 'transcribe',
+    // Lotti Urdu: never force English. An empty language makes multilingual
+    // Whisper detect it, so Urdu speech is transcribed as Urdu (then turned
+    // into clean English by `toCleanEnglish`), not mangled into English.
+    if (architecture == SherpaModelArchitecture.whisper) 'language': '',
     if (architecture == SherpaModelArchitecture.senseVoice) 'language': 'auto',
     if (architecture == SherpaModelArchitecture.qwen3Asr) ...{
       'maxNewTokens': 512,

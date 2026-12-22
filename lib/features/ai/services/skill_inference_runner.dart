@@ -48,6 +48,7 @@ import 'package:lotti/features/ai/util/image_processing_utils.dart';
 import 'package:lotti/features/ai/util/known_models.dart';
 import 'package:lotti/features/ai/util/speech_to_text_route.dart';
 import 'package:lotti/features/ai/util/think_blocks.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/ai_consumption/service/ai_attribution_identity_resolver.dart';
 import 'package:lotti/features/ai_consumption/service/ai_attribution_service.dart';
 import 'package:lotti/features/speech_dictionary/repository/speech_dictionary_repository.dart';

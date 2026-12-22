@@ -22,6 +22,7 @@ import 'package:lotti/features/agents/state/event_agent_providers.dart';
 import 'package:lotti/features/agents/state/task_agent_providers.dart';
 import 'package:lotti/features/ai/backfill/inference_backfill_queue.dart';
 import 'package:lotti/features/ai/state/ai_config_initialization.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/journal/create/create_entry.dart';
 import 'package:lotti/features/journal/model/entry_state.dart';
 import 'package:lotti/features/journal/repository/app_clipboard_service.dart';
@@ -350,10 +351,22 @@ class EntryController extends AsyncNotifier<EntryState?> {
     if (entry == null) {
       return;
     }
+    // Lotti Urdu: what the user typed or dictated in Urdu or Roman Urdu is
+    // saved as clean English. The editor and the title show the English
+    // result once saved; on any failure the original text is saved as it is.
+    final taskTitle =
+        entry is Task &&
+            title != null &&
+            title.trim() != entry.data.title.trim()
+        ? await toCleanEnglish(title.trim())
+        : title;
+    if (_dirty || _editorStateService.entryIsUnsaved(id)) {
+      await _editorTextToEnglish();
+    }
     if (entry is Task) {
       final task = entry;
       final titleChanged =
-          title != null && title.trim() != task.data.title.trim();
+          taskTitle != null && taskTitle.trim() != task.data.title.trim();
 
       // Only what this save sets is written, on the task as stored: a field
       // the screen's copy predates — set by sync or the agent since — is
@@ -366,13 +379,13 @@ class EntryController extends AsyncNotifier<EntryState?> {
             : null,
         journalEntityId: id,
         change: (stored) => stored.copyWith(
-          title: titleChanged ? title : stored.title,
+          title: titleChanged ? taskTitle : stored.title,
           estimate: estimate ?? stored.estimate,
           due: clearDueDate ? null : (dueDate ?? stored.due),
         ),
       );
       if (titleChanged) {
-        await _syncDailyOsTaskTitle(task.id, title);
+        await _syncDailyOsTaskTitle(task.id, taskTitle);
       }
     }
     if (entry is JournalEvent) {
@@ -438,6 +451,38 @@ class EntryController extends AsyncNotifier<EntryState?> {
       controller: controller,
     );
     await HapticFeedback.heavyImpact();
+  }
+
+  /// Replaces the editor's text with its clean-English translation
+  /// ([toCleanEnglish]) before a save, so the user sees what is stored.
+  ///
+  /// The editor holds rich text. Plain paragraphs are translated whole. A
+  /// document with formatting is translated only when it holds Urdu script
+  /// (Roman Urdu cannot be told from formatted English notes cheaply), and
+  /// then comes back as plain text. A document with embeds (images) is never
+  /// rewritten, and neither is one the user changed while the call ran.
+  Future<void> _editorTextToEnglish() async {
+    final quill = controller;
+    final plain = quill.document.toPlainText().trim();
+    if (plain.length < UrduToEnglish.minLength) return;
+    var formatted = false;
+    for (final op in quill.document.toDelta().toList()) {
+      if (op.data is! String) return; // an embed
+      if (op.attributes?.isNotEmpty ?? false) formatted = true;
+    }
+    if (formatted && !UrduToEnglish.hasArabicScript(plain)) return;
+    final english = await toCleanEnglish(plain);
+    if (english.trim() == plain) return;
+    if (!identical(quill, controller) ||
+        controller.document.toPlainText().trim() != plain) {
+      return;
+    }
+    controller.replaceText(
+      0,
+      controller.document.length - 1,
+      english,
+      TextSelection.collapsed(offset: english.length),
+    );
   }
 
   Future<void> _syncDailyOsTaskTitle(String taskId, String title) async {

@@ -13,7 +13,7 @@
 // real data directory and signs a Matrix device in and out: run it only on
 // throwaway machines (CI runners, emulators).
 //
-// Every check is its own testWidgets, named u01..u15, so a failure names
+// Every check is its own testWidgets, named u01..u16, so a failure names
 // exactly what broke. A check that cannot run on this platform or with the
 // secrets given prints "E2E-SKIP: <reason>" and returns; it never fakes a
 // pass. Nothing here prints the API key or the Matrix password.
@@ -56,8 +56,10 @@ import 'package:lotti/features/ai/repository/one_shot_text_generation.dart';
 import 'package:lotti/features/ai/state/ai_config_initialization.dart';
 import 'package:lotti/features/ai/ui/settings/ai_settings_page.dart';
 import 'package:lotti/features/ai/util/nvidia_builtin_seeding.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/backup_restore/service/profile_root_swap.dart';
 import 'package:lotti/features/design_system/components/navigation/desktop_navigation_sidebar.dart';
+import 'package:lotti/features/journal/state/entry_controller.dart';
 import 'package:lotti/features/journal/ui/pages/journal_root_page.dart';
 import 'package:lotti/features/notifications/model/notification_episode_id.dart';
 import 'package:lotti/features/notifications/producer/task_due_reminder_service.dart';
@@ -1310,6 +1312,100 @@ void main() {
     },
     skip: !hasBuiltInNvidia,
     timeout: _syncTimeout,
+  );
+
+  // -------------------------------------------------------------------------
+  // Urdu input -> clean English (toCleanEnglish and the submit paths)
+  // -------------------------------------------------------------------------
+
+  testWidgets(
+    'u14) toCleanEnglish: Urdu script -> English with "video" and "10"',
+    (tester) async {
+      await _pumpApp(tester);
+      const urdu = 'کل صبح دس بجے کلائنٹ کو ویڈیو بھیجنی ہے';
+      final stopwatch = Stopwatch()..start();
+      final english = await toCleanEnglish(urdu);
+      _note('u14 ${stopwatch.elapsedMilliseconds} ms: "$english"');
+      expect(english, isNot(urdu), reason: 'No translation (kept the input)');
+      expect(english.toLowerCase(), contains('video'));
+      expect(english, contains('10'));
+      expect(
+        _arabicScript.hasMatch(english),
+        isFalse,
+        reason: 'Arabic script left in "$english"',
+      );
+    },
+    skip: !hasBuiltInNvidia,
+    timeout: _longTimeout,
+  );
+
+  testWidgets(
+    'u15) toCleanEnglish: Roman Urdu -> English with "video"',
+    (tester) async {
+      await _pumpApp(tester);
+      const roman = 'kal subha 10 baje client ko video bhejni hai';
+      final stopwatch = Stopwatch()..start();
+      final english = await toCleanEnglish(roman);
+      _note('u15 ${stopwatch.elapsedMilliseconds} ms: "$english"');
+      expect(english, isNot(roman), reason: 'No translation (kept the input)');
+      expect(english.toLowerCase(), contains('video'));
+      expect(english.toLowerCase(), isNot(contains('bhejni')));
+      expect(_arabicScript.hasMatch(english), isFalse);
+    },
+    skip: !hasBuiltInNvidia,
+    timeout: _longTimeout,
+  );
+
+  testWidgets(
+    'u16) task saved through the UI submit path with an Urdu title and body '
+    'is stored in English',
+    (tester) async {
+      final container = await _pumpApp(tester);
+      // A new task starts blank (as the UI's "new task" does), then the
+      // title and body are saved through EntryController.save — the call
+      // the task header's title field and the editor's save make.
+      final task = await _createTask('');
+      final provider = entryControllerProvider(task.meta.id);
+      final sub = container.listen(provider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(provider.future);
+      final controller = container.read(provider.notifier);
+
+      const urduTitle = 'کل صبح دس بجے کلائنٹ کو ویڈیو بھیجنی ہے';
+      const romanBody = 'client ko final cut bhejna hai aur invoice bhi';
+      controller.controller.replaceText(0, 0, romanBody, null);
+      controller.setDirty(value: true, requestFocus: false);
+      await controller
+          .save(title: urduTitle)
+          .timeout(const Duration(seconds: 90));
+      await _settleFor(tester, const Duration(seconds: 1));
+
+      final stored =
+          await getIt<JournalDb>().journalEntityById(task.meta.id) as Task?;
+      final title = stored?.data.title ?? '';
+      final body = stored?.entryText?.plainText.trim() ?? '';
+      _note('u16 stored title "$title", body "${_preview(body)}"');
+      expect(title.trim(), isNotEmpty);
+      expect(
+        _arabicScript.hasMatch(title),
+        isFalse,
+        reason: 'Title stored in Urdu script: "$title"',
+      );
+      expect(title.toLowerCase(), contains('video'));
+      expect(body.toLowerCase(), isNot(contains('bhejna')),
+          reason: 'Body stored as Roman Urdu: "$body"');
+      // The editor shows the English that was stored.
+      expect(
+        controller.controller.document.toPlainText().trim(),
+        body,
+      );
+
+      await container
+          .read(journalRepositoryProvider)
+          .deleteJournalEntity(task.meta.id);
+    },
+    skip: !hasBuiltInNvidia,
+    timeout: _longTimeout,
   );
 
   // -------------------------------------------------------------------------

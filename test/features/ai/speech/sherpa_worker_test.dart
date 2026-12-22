@@ -56,6 +56,8 @@ void main() {
         }
         if (model.architecture == SherpaModelArchitecture.whisper) {
           expect(config.model.whisper.task, 'transcribe');
+          // Auto-detect, never forced English (Urdu speech).
+          expect(config.model.whisper.language, isEmpty);
         }
         expect(config.model.numThreads, 2);
       },
@@ -157,6 +159,8 @@ void main() {
                 '/models/tiny-decoder.int8.onnx',
               );
               expect(config.model.whisper.task, 'transcribe');
+          // Auto-detect, never forced English (Urdu speech).
+          expect(config.model.whisper.language, isEmpty);
               expect(config.model.tokens, '/models/tiny-tokens.txt');
               expect(config.model.debug, isFalse);
               return recognizer;

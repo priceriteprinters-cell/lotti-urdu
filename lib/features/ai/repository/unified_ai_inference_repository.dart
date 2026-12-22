@@ -26,6 +26,7 @@ import 'package:lotti/features/ai/services/auto_checklist_service.dart';
 import 'package:lotti/features/ai/state/consts.dart';
 import 'package:lotti/features/ai/state/inference_status_controller.dart';
 import 'package:lotti/features/ai/util/sampling_temperature.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/ai_consumption/service/ai_attribution_service.dart';
 import 'package:lotti/features/ai_consumption/service/ai_interaction_capture.dart';
 import 'package:lotti/get_it.dart';
@@ -819,12 +820,15 @@ class UnifiedAiInferenceRepository {
             break;
           }
 
+          // Lotti Urdu: Urdu / Roman Urdu speech is stored as clean
+          // English (the original on any failure).
+          final english = await toCleanEnglish(response.trim());
           final transcript = AudioTranscript(
             created: DateTime.now(),
             library: provider.name,
             model: model.providerModelId,
             detectedLanguage: '-',
-            transcript: response.trim(),
+            transcript: english,
             processingTime: DateTime.now().difference(start),
             id: attributionSession == null ? null : outputId,
             aiAttribution: attributionSession == null
@@ -841,7 +845,7 @@ class UnifiedAiInferenceRepository {
                   ),
           );
 
-          final completeResponse = response.trim();
+          final completeResponse = english;
 
           // Add transcript to audio data and update entry text using current state
           final existingTranscripts = currentAudio.data.transcripts ?? [];

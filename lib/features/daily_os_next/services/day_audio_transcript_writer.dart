@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:lotti/classes/entry_text.dart';
 import 'package:lotti/classes/journal_entities.dart';
 import 'package:lotti/database/database.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/daily_os_next/services/day_processing_job.dart';
 import 'package:lotti/logic/persistence_logic.dart';
 
@@ -51,6 +52,17 @@ class DayAudioTranscriptWriter {
   Future<void> _tail = Future<void>.value();
 
   Future<bool> attach({
+    required DayProcessingJob job,
+    required String transcript,
+  }) async {
+    // Lotti Urdu: Urdu / Roman Urdu speech is stored as clean English (the
+    // original on any failure). Translated before the serialized write so a
+    // slow call never holds up the other writes.
+    final english = await toCleanEnglish(transcript.trim());
+    return _attach(job: job, transcript: english);
+  }
+
+  Future<bool> _attach({
     required DayProcessingJob job,
     required String transcript,
   }) => _serialize(() async {

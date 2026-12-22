@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/daily_os_next/agents/service/day_planner_chat_service.dart';
 import 'package:lotti/features/daily_os_next/agents/state/day_agent_providers.dart';
 import 'package:lotti/features/daily_os_next/state/evening_plan_prompt_providers.dart';
@@ -70,9 +71,14 @@ class DayPlannerChatController extends Notifier<DayPlannerChatState> {
     await _run(
       message,
       null,
-      () => ref
-          .read(dayPlannerChatServiceProvider)
-          .send(day: _day, text: message),
+      () async {
+        // Lotti Urdu: the day planner receives Urdu / Roman Urdu as clean
+        // English; on failure the original words are sent.
+        final english = await toCleanEnglish(message);
+        await ref
+            .read(dayPlannerChatServiceProvider)
+            .send(day: _day, text: english);
+      },
     );
   }
 

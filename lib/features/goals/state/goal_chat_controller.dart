@@ -6,6 +6,7 @@ import 'package:lotti/classes/agents/agent_constants.dart';
 import 'package:lotti/classes/agents/agent_domain_entity.dart';
 import 'package:lotti/classes/nudge_models.dart';
 import 'package:lotti/features/agents/state/agent_chat_projection.dart';
+import 'package:lotti/features/ai/util/urdu_to_english.dart';
 import 'package:lotti/features/goals/service/goal_chat_service.dart';
 import 'package:lotti/features/goals/state/goal_agent_providers.dart';
 import 'package:lotti/features/nudges/logic/nudge_banner_snooze.dart';
@@ -74,9 +75,12 @@ class GoalChatController extends Notifier<GoalChatComposerState> {
     final message = state.draft.trim();
     state = state.copyWith(isSending: true, clearFailure: true);
     try {
+      // Lotti Urdu: the goal agent receives Urdu / Roman Urdu as clean
+      // English; on failure the original words are sent.
+      final english = await toCleanEnglish(message);
       await ref
           .read(goalChatServiceProvider)
-          .sendMessage(agentId: _agentId, text: message);
+          .sendMessage(agentId: _agentId, text: english);
       await _suppressCommittedSnoozes();
       // Goal-agent workflow writes travel through the sync service rather than
       // the interaction notifier. Refresh the goal-owned banner projections

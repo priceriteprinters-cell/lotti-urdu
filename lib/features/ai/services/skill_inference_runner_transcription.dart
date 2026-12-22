@@ -177,9 +177,18 @@ extension _SkillInferenceRunnerTranscription on SkillInferenceRunner {
         // dictionary). What those rules cannot reach, the post-processing
         // that follows a speech-to-text engine corrects with the names in
         // its prompt; a multimodal model read them in its own.
-        final text = knownTerms.isNotEmpty && response.isNotEmpty
+        final correctedTranscript =
+            knownTerms.isNotEmpty && response.isNotEmpty
             ? correctTranscriptTerms(response, speechDictionaryTerms).text
             : response;
+
+        // Lotti Urdu: speech in Urdu / Roman Urdu is kept as clean English —
+        // the recording's text AND its transcript, so the dictionary
+        // correction that follows a speech-to-text engine (which reads the
+        // newest transcript) works on, and writes back, English. On any
+        // failure the transcript stays as transcribed.
+        final text = await toCleanEnglish(correctedTranscript);
+        final translated = text != correctedTranscript;
 
         // The Melious chat-audio adapter supplies provider-reported billing
         // and environmental impact through this collector; other providers
@@ -212,7 +221,7 @@ extension _SkillInferenceRunnerTranscription on SkillInferenceRunner {
           library: provider.name,
           model: modelId,
           detectedLanguage: '-',
-          transcript: response,
+          transcript: translated ? text : response,
           processingTime: DateTime.now().difference(start),
           id: transcriptId,
           aiAttribution: attributionEnvelope,
