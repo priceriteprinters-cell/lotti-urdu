@@ -17,7 +17,7 @@ Future<void> initConfigFlags(
     const ConfigFlag(
       name: enableMatrixFlag,
       description: 'Enable Matrix Sync',
-      status: false,
+      status: true,
     ),
   );
   await db.insertFlagIfNotExists(
@@ -252,6 +252,8 @@ const defaultOnSinceSeededOff = <String>[
   enableCompanionFlag,
   enableAiSummaryTtsFlag,
   enableDailyOsPageFlag,
+  // Lotti Urdu: sync is part of the build (QR pairing PC <-> phone).
+  enableMatrixFlag,
 ];
 
 /// An install that seeded one of [defaultOnSinceSeededOff] off still holds

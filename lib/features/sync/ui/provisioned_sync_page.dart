@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lotti/database/state/config_flag_provider.dart';
 import 'package:lotti/features/design_system/components/layout/detail_content_width.dart';
 import 'package:lotti/features/design_system/theme/design_tokens.dart';
+import 'package:lotti/features/sync/state/prebuilt_sync.dart';
 import 'package:lotti/features/sync/state/sync_configured_provider.dart';
+import 'package:lotti/features/sync/ui/provisioned/add_device_page.dart';
 import 'package:lotti/features/sync/ui/provisioned/provisioned_status_page.dart';
 import 'package:lotti/features/sync/ui/provisioned/provisioned_sync_modal.dart';
 import 'package:lotti/features/sync/ui/widgets/sync_feature_gate.dart';
@@ -43,7 +47,9 @@ class ProvisionedSyncPage extends ConsumerWidget {
           horizontal: context.designTokens.spacing.step5,
         ),
         child: configured
-            ? const ProvisionedStatusWidget(embedded: true)
+            ? const PrebuiltAddDeviceLauncher(
+                child: ProvisionedStatusWidget(embedded: true),
+              )
             : const SyncSetupEmptyState(),
       ),
     );
@@ -78,9 +84,53 @@ class ProvisionedSyncBody extends ConsumerWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: tokens.spacing.step4),
         child: configured
-            ? const ProvisionedStatusWidget(embedded: true)
+            ? const PrebuiltAddDeviceLauncher(
+                child: ProvisionedStatusWidget(embedded: true),
+              )
             : const SyncSetupEmptyState(),
       ),
     );
   }
+}
+
+/// Lotti Urdu: right after this desktop signed itself in with the account
+/// baked into the build ([PrebuiltSync]), opens Add device once so the QR the
+/// phone scans is already on screen. Otherwise it is just [child].
+class PrebuiltAddDeviceLauncher extends StatefulWidget {
+  const PrebuiltAddDeviceLauncher({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<PrebuiltAddDeviceLauncher> createState() =>
+      _PrebuiltAddDeviceLauncherState();
+}
+
+class _PrebuiltAddDeviceLauncherState
+    extends State<PrebuiltAddDeviceLauncher> {
+  @override
+  void initState() {
+    super.initState();
+    PrebuiltSync.openAddDeviceRequest.addListener(_maybeOpen);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOpen());
+  }
+
+  @override
+  void dispose() {
+    PrebuiltSync.openAddDeviceRequest.removeListener(_maybeOpen);
+    super.dispose();
+  }
+
+  void _maybeOpen() {
+    if (!mounted || !PrebuiltSync.openAddDeviceRequest.value) return;
+    PrebuiltSync.openAddDeviceRequest.value = false;
+    // Next frame: the request can be raised while the tree is mid-update.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(AddDeviceModal.show(context));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

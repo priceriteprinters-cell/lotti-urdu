@@ -66,7 +66,7 @@ void main() {
       // expected initial status.
       const defaults = <String, bool>{
         privateFlag: true,
-        enableMatrixFlag: false,
+        enableMatrixFlag: true,
         enableTooltipFlag: true,
         enableAiStreamingFlag: true,
         enableAiSummaryTtsFlag: true,

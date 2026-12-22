@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lotti/features/design_system/components/buttons/design_system_button.dart';
 import 'package:lotti/features/design_system/components/buttons/design_system_inline_action.dart';
 import 'package:lotti/features/design_system/theme/breakpoints.dart';
 import 'package:lotti/features/design_system/theme/design_tokens.dart';
 import 'package:lotti/features/sync/state/matrix_service_provider.dart';
+import 'package:lotti/features/sync/state/prebuilt_sync.dart';
 import 'package:lotti/features/sync/subscription/sync_subscription_providers.dart';
 import 'package:lotti/features/sync/ui/provisioned/bundle_import_page.dart';
 import 'package:lotti/features/sync/ui/provisioned/manual_credentials_page.dart';
@@ -50,12 +53,35 @@ class _SyncSetupEmptyStateState extends ConsumerState<SyncSetupEmptyState> {
   /// one that sent the user on.
   late final ValueNotifier<SyncSetupEntry> entryNotifier;
 
+  /// Lotti Urdu: true while a desktop signs itself in with the account baked
+  /// into the build (see [PrebuiltSync]).
+  bool _autoSigningIn = false;
+
   @override
   void initState() {
     super.initState();
     pageIndexNotifier = ValueNotifier(SyncSetupPage.pairingCode)
       ..addListener(_trackEntry);
     entryNotifier = ValueNotifier(SyncSetupEntry.pairingCode);
+    if (PrebuiltSync.autoProvisionsHere) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_autoProvision());
+      });
+    }
+  }
+
+  /// Signs this desktop in with the build's account, once. On success the
+  /// sync room is saved and the surface swaps this empty state for the device
+  /// roster, which then opens Add device on its own.
+  Future<void> _autoProvision() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _autoSigningIn = true);
+    try {
+      await PrebuiltSync.autoProvisionIfNeeded(container);
+    } finally {
+      if (mounted) setState(() => _autoSigningIn = false);
+    }
   }
 
   @override
@@ -191,12 +217,16 @@ class _SyncSetupEmptyStateState extends ConsumerState<SyncSetupEmptyState> {
                 ),
               ),
               SizedBox(height: tokens.spacing.step6),
+              if (_autoSigningIn) ...[
+                const CircularProgressIndicator.adaptive(),
+                SizedBox(height: tokens.spacing.step4),
+              ],
               DesignSystemButton(
                 key: const Key('sync_setup_cta'),
                 label: messages.syncSetupCta,
                 size: DesignSystemButtonSize.large,
                 leadingIcon: LottiIcons.scanQr,
-                onPressed: _openWizard,
+                onPressed: _autoSigningIn ? null : _openWizard,
               ),
               if (subscriptionAvailable) ...[
                 SizedBox(height: tokens.spacing.step3),

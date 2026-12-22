@@ -69,7 +69,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APK (arm64, for modern phones)
-        run: flutter build apk --release --target-platform android-arm64 --dart-define=NVIDIA_API_KEY=${{ secrets.NVIDIA_API_KEY }}
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=NVIDIA_API_KEY=${{ secrets.NVIDIA_API_KEY }} --dart-define=MATRIX_HOMESERVER=https://matrix.org '--dart-define=MATRIX_USER=${{ secrets.MATRIX_USER }}' '--dart-define=MATRIX_PASSWORD=${{ secrets.MATRIX_PASSWORD }}'
 
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-release.apk LottiUrdu-arm64.apk

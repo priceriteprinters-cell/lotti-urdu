@@ -7,6 +7,7 @@ import 'package:lotti/features/design_system/components/inputs/design_system_tex
 import 'package:lotti/features/design_system/theme/design_tokens.dart';
 import 'package:lotti/features/sync/models/matrix_credentials_input.dart';
 import 'package:lotti/features/sync/state/matrix_service_provider.dart';
+import 'package:lotti/features/sync/state/prebuilt_sync.dart';
 import 'package:lotti/features/sync/state/provisioning_controller.dart';
 import 'package:lotti/features/sync/ui/provisioned/sync_setup_entry.dart';
 import 'package:lotti/features/sync/ui/widgets/sync_well.dart';
@@ -67,6 +68,13 @@ class _ManualCredentialsWidgetState
   @override
   void initState() {
     super.initState();
+    // Lotti Urdu: on a desktop build that carries an account, the form starts
+    // filled with it, so a failed automatic sign-in is one tap to retry.
+    if (PrebuiltSync.autoProvisionsHere) {
+      _homeServerController.text = PrebuiltSync.homeServer;
+      _userController.text = PrebuiltSync.user;
+      _passwordController.text = PrebuiltSync.password;
+    }
     unawaited(_prefillFromPersistedConfig());
   }
 
