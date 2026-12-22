@@ -10,7 +10,7 @@ import 'package:path_provider/path_provider.dart';
 /// it speaks Urdu with the system "ur-PK" voice.
 ///
 /// Text written in Urdu (Arabic script) is spoken with the Urdu voice; other
-/// text uses the requested language, falling back to Urdu, then English.
+/// text uses the requested language, falling back to English.
 class AndroidSystemTtsEngine implements TtsEngine {
   AndroidSystemTtsEngine();
 
@@ -34,9 +34,13 @@ class AndroidSystemTtsEngine implements TtsEngine {
   }
 
   Future<String> _pickLanguage(String text, String language) async {
+    // App stays in English; Urdu-script text gets the Urdu voice, everything
+    // else the English (or requested) voice.
+    final urdu = _arabicScript.hasMatch(text);
     final candidates = <String>[
-      if (_arabicScript.hasMatch(text)) 'ur-PK',
-      if (language.isNotEmpty && language != 'na') language,
+      if (urdu) 'ur-PK',
+      if (!urdu && language.isNotEmpty && language != 'na') language,
+      if (!urdu) 'en-US',
       'ur-PK',
       'en-US',
     ];
