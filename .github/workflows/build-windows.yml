@@ -37,6 +37,8 @@ jobs:
         run: flutter pub get
 
       - name: Build Windows
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: flutter build windows --release --dart-define=NVIDIA_API_KEY=${{ secrets.NVIDIA_API_KEY }}
 
       - name: Zip
