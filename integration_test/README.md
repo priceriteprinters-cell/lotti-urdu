@@ -268,3 +268,16 @@ mode. The explicit assertions in each scenario define its guarantee.
 - [PR #1695](https://github.com/matthiasn/lotti/pull/1695) - Original Matrix sync test implementation
 - `lib/features/sync/README.md` - Sync architecture documentation
 - `docs/implementation_plans/2025-10-11-sync_simplification_plan.md` - Recent sync pipeline simplification
+
+### Lotti Urdu end-to-end checks (`urdu_e2e_test.dart`)
+
+Boots the real app (same bootstrap as `main()`, production `LottiAppRoot`)
+and checks, one test each: (a) the main screen renders without exceptions,
+(b) the built-in NVIDIA provider/model/profile is seeded and is the default,
+(c) a live NVIDIA completion answers a Roman Urdu prompt, (d) the prebuilt
+Matrix account signs in and a sync room exists (then logs out), (e) a task
+with a future due date arms a `taskOverdue` reminder row, and (f, Android
+only) the system TTS writes a WAV for an Urdu sentence. Checks without their
+secrets or voice are skipped with an `E2E-SKIP:` line. It writes to the app's
+real data directory, so run it only on CI runners or emulators. CI:
+`.github/workflows/e2e-windows.yml` and `.github/workflows/e2e-android.yml`.

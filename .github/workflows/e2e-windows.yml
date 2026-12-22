@@ -1,0 +1,64 @@
+name: E2E tests Lotti Urdu Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v3]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - uses: kuhnroyal/flutter-fvm-config-action@v2
+        id: fvm
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.FLUTTER_VERSION }}
+          channel: ${{ steps.fvm.outputs.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      # Same dart-defines as the release build. Secrets come in through env
+      # vars only and are never echoed (GitHub also masks them in the log).
+      - name: Run integration_test/urdu_e2e_test.dart on Windows
+        shell: bash
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MATRIX_USER: ${{ secrets.MATRIX_USER }}
+          MATRIX_PASSWORD: ${{ secrets.MATRIX_PASSWORD }}
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+        run: |
+          set -o pipefail
+          mkdir -p e2e-results
+          flutter test integration_test/urdu_e2e_test.dart -d windows \
+            --reporter expanded \
+            --file-reporter json:e2e-results/urdu_e2e_windows.json \
+            "--dart-define=NVIDIA_API_KEY=$NVIDIA_API_KEY" \
+            --dart-define=MATRIX_HOMESERVER=https://matrix.org \
+            "--dart-define=MATRIX_USER=$MATRIX_USER" \
+            "--dart-define=MATRIX_PASSWORD=$MATRIX_PASSWORD" \
+            2>&1 | tee e2e-results/urdu_e2e_windows.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-windows-results
+          path: e2e-results/

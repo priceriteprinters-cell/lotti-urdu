@@ -1,0 +1,76 @@
+name: E2E tests Lotti Urdu Android (emulator)
+
+# Optional and manual: boots an x86_64 API 34 emulator and runs the same
+# integration test there, including the Android-only Urdu TTS check.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Android NDK 28
+        run: echo "y" | sudo "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-linux-android
+
+      - uses: kuhnroyal/flutter-fvm-config-action@v2
+        id: fvm
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.FLUTTER_VERSION }}
+          channel: ${{ steps.fvm.outputs.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      # Debug build for the emulator's x86_64 ABI. Secrets only via env vars,
+      # never echoed.
+      - name: Run integration_test/urdu_e2e_test.dart on an API 34 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MATRIX_USER: ${{ secrets.MATRIX_USER }}
+          MATRIX_PASSWORD: ${{ secrets.MATRIX_PASSWORD }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash -eo pipefail -c 'mkdir -p e2e-results; flutter test integration_test/urdu_e2e_test.dart -d emulator-5554 --reporter expanded --file-reporter json:e2e-results/urdu_e2e_android.json "--dart-define=NVIDIA_API_KEY=$NVIDIA_API_KEY" --dart-define=MATRIX_HOMESERVER=https://matrix.org "--dart-define=MATRIX_USER=$MATRIX_USER" "--dart-define=MATRIX_PASSWORD=$MATRIX_PASSWORD" 2>&1 | tee e2e-results/urdu_e2e_android.txt'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-android-results
+          path: e2e-results/
