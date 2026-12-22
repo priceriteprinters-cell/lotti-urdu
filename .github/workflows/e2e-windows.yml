@@ -15,7 +15,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
 
@@ -38,7 +38,11 @@ jobs:
 
       # Same dart-defines as the release build. Secrets come in through env
       # vars only and are never echoed (GitHub also masks them in the log).
-      - name: Run integration_test/urdu_e2e_test.dart on Windows
+      # Both files run (ultra first; it logs its Matrix session out at the
+      # end so the older file's sign-in check starts clean). Each writes a
+      # console log and a machine-readable JSON report (--file-reporter json,
+      # the same events as --reporter json).
+      - name: Run both integration test files on Windows
         shell: bash
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -46,16 +50,26 @@ jobs:
           MATRIX_PASSWORD: ${{ secrets.MATRIX_PASSWORD }}
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: |
-          set -o pipefail
+          set -uo pipefail
           mkdir -p e2e-results
-          flutter test integration_test/urdu_e2e_test.dart -d windows \
-            --reporter expanded \
-            --file-reporter json:e2e-results/urdu_e2e_windows.json \
-            "--dart-define=NVIDIA_API_KEY=$NVIDIA_API_KEY" \
-            --dart-define=MATRIX_HOMESERVER=https://matrix.org \
-            "--dart-define=MATRIX_USER=$MATRIX_USER" \
-            "--dart-define=MATRIX_PASSWORD=$MATRIX_PASSWORD" \
-            2>&1 | tee e2e-results/urdu_e2e_windows.txt
+          status=0
+          for t in urdu_ultra_e2e_test urdu_e2e_test; do
+            echo "::group::flutter test integration_test/$t.dart"
+            flutter test "integration_test/$t.dart" -d windows \
+              --reporter expanded \
+              --file-reporter "json:e2e-results/${t}_windows.json" \
+              "--dart-define=NVIDIA_API_KEY=${NVIDIA_API_KEY:-}" \
+              --dart-define=MATRIX_HOMESERVER=https://matrix.org \
+              "--dart-define=MATRIX_USER=${MATRIX_USER:-}" \
+              "--dart-define=MATRIX_PASSWORD=${MATRIX_PASSWORD:-}" \
+              2>&1 | tee "e2e-results/${t}_windows.txt"
+            rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            echo "$t exit code: $rc"
+            [ "$rc" -ne 0 ] && status=1
+          done
+          grep -h 'E2E-SKIP' e2e-results/*_windows.txt > e2e-results/skips_windows.txt || true
+          exit $status
 
       - uses: actions/upload-artifact@v4
         if: always()

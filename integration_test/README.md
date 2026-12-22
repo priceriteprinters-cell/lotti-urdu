@@ -281,3 +281,20 @@ only) the system TTS writes a WAV for an Urdu sentence. Checks without their
 secrets or voice are skipped with an `E2E-SKIP:` line. It writes to the app's
 real data directory, so run it only on CI runners or emulators. CI:
 `.github/workflows/e2e-windows.yml` and `.github/workflows/e2e-android.yml`.
+
+### Lotti Urdu "ultra" checks (`urdu_ultra_e2e_test.dart`)
+
+Same real-app bootstrap, more surface, one test each (u01–u13): Android
+package/label; desktop prebuilt auto sign-in through
+`PrebuiltSync.autoProvisionIfNeeded`, outbox delivery of a new entry, and an
+independent raw Matrix client confirming a new `m.room.encrypted` event in the
+sync room (both sessions logged out afterwards); Android no-auto-sign-in plus
+`enable_matrix`; a UI walk (Tasks, Logbook, Settings, Sync Settings, AI
+Settings); Urdu-script and Roman Urdu tasks with due-date edits replacing the
+reminder row and "done" retracting it; a journal create/read/delete round
+trip; `enable_notifications` default and `NotificationScheduler.schedule`
+(Android: the alarm is pending in the OS, and cancelled on retract); NVIDIA
+completions for English, Urdu-script and a longer prompt; a Task Agent on the
+NVIDIA profile producing a report; Android TTS to WAV for Urdu (`ur-PK`) and
+English (`en-US`). Both CI workflows run both files and upload console logs
+plus JSON reports.

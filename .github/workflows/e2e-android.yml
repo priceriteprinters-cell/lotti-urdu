@@ -1,9 +1,14 @@
 name: E2E tests Lotti Urdu Android (emulator)
 
-# Optional and manual: boots an x86_64 API 34 emulator and runs the same
-# integration test there, including the Android-only Urdu TTS check.
+# Boots an x86_64 API 34 emulator (Google Play image, which carries Google's
+# TTS engine) and runs both integration test files there:
+# integration_test/urdu_ultra_e2e_test.dart and urdu_e2e_test.dart.
+# Runs on every push to v3: workflow_dispatch alone cannot be used while this
+# file is not on the repository's default branch.
 on:
   workflow_dispatch:
+  push:
+    branches: [v3]
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
 
@@ -52,9 +57,10 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
-      # Debug build for the emulator's x86_64 ABI. Secrets only via env vars,
-      # never echoed.
-      - name: Run integration_test/urdu_e2e_test.dart on an API 34 emulator
+      # Debug build for the emulator's x86_64 ABI (flutter test builds for
+      # the connected device's ABI). Secrets only via env vars, never echoed;
+      # the script passes them as --dart-define values.
+      - name: Run both integration test files on an API 34 x86_64 emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -63,11 +69,13 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          target: google_apis_playstore
+          ram-size: 4096M
+          disk-size: 8G
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: bash -eo pipefail -c 'mkdir -p e2e-results; flutter test integration_test/urdu_e2e_test.dart -d emulator-5554 --reporter expanded --file-reporter json:e2e-results/urdu_e2e_android.json "--dart-define=NVIDIA_API_KEY=$NVIDIA_API_KEY" --dart-define=MATRIX_HOMESERVER=https://matrix.org "--dart-define=MATRIX_USER=$MATRIX_USER" "--dart-define=MATRIX_PASSWORD=$MATRIX_PASSWORD" 2>&1 | tee e2e-results/urdu_e2e_android.txt'
+          script: bash .github/scripts/e2e_android.sh
 
       - uses: actions/upload-artifact@v4
         if: always()

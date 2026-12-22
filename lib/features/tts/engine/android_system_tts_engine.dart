@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lotti/features/tts/engine/tts_engine.dart';
+import 'package:meta/meta.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// On-device TTS through Android's own system speech engine (Google Speech
@@ -19,6 +20,13 @@ class AndroidSystemTtsEngine implements TtsEngine {
   final FlutterTts _tts = FlutterTts();
   bool _initialized = false;
   Future<void> _queue = Future.value();
+  String? _lastLanguage;
+
+  /// The voice language the most recent [synthesizeToFile] call selected
+  /// (for example `ur-PK` for Urdu script). Read-only; lets the end-to-end
+  /// test check the language choice without changing it.
+  @visibleForTesting
+  String? get lastLanguage => _lastLanguage;
 
   static final RegExp _arabicScript = RegExp(r'[\u0600-\u06FF\u0750-\u077F]');
 
@@ -66,7 +74,9 @@ class AndroidSystemTtsEngine implements TtsEngine {
     _queue = _queue.then((_) async {
       try {
         await _init();
-        await _tts.setLanguage(await _pickLanguage(text, language));
+        final picked = await _pickLanguage(text, language);
+        _lastLanguage = picked;
+        await _tts.setLanguage(picked);
         final dir = await getTemporaryDirectory();
         final path =
             '${dir.path}/system_tts_${DateTime.now().microsecondsSinceEpoch}.wav';
